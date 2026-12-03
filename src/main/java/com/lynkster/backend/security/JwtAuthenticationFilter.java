@@ -42,7 +42,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (token != null
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                // Extract the user's UUID from the token
+                // Validate the access token and extract the user's UUID
                 UUID userId = jwtTokenService.getUserIdFromToken(token);
 
                 // Find the user in the database

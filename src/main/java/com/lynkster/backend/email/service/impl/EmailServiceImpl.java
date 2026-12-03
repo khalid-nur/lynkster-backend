@@ -23,6 +23,9 @@ public class EmailServiceImpl implements EmailService {
     @Value("${app.email.verification.token-expiration-minutes}")
     private long tokenExpirationMinutes;
 
+    @Value("${app.email.password-reset.token-expiration-minutes}")
+    private long passwordResetTokenExpirationMinutes;
+
     @Value("${app.frontend.url}")
     private String frontendUrl;
 
@@ -60,6 +63,46 @@ public class EmailServiceImpl implements EmailService {
                 """.formatted(verificationLink,tokenExpirationMinutes)
         );
 
+        mailSender.send(message);
+    }
+
+    /**
+     * Sends a password reset link to the user
+     */
+    @Override
+    public void sendPasswordResetEmail(
+            String recipientEmail,
+            String passwordResetToken
+    ) {
+
+        // Build the password reset link
+        String passwordResetLink = frontendUrl
+                + "/reset-password?token="
+                + URLEncoder.encode(passwordResetToken, StandardCharsets.UTF_8);
+
+        // Construct the password reset email
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setFrom(senderEmail);
+        message.setTo(recipientEmail);
+        message.setSubject("Reset your Lynkster password");
+
+        message.setText("""
+            We received a request to reset your Lynkster password.
+
+            Please reset your password by visiting the link below:
+
+            %s
+
+            This password reset link expires in %d minutes.
+
+            If you didn't request a password reset,
+            you can safely ignore this email.
+
+            The Lynkster Team
+            """.formatted(passwordResetLink, passwordResetTokenExpirationMinutes));
+
+        // Send the password reset email
         mailSender.send(message);
     }
 }

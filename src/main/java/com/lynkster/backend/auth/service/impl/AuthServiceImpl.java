@@ -4,10 +4,15 @@ import com.lynkster.backend.auth.dto.event.UserRegisteredEvent;
 import com.lynkster.backend.auth.dto.request.LoginRequest;
 import com.lynkster.backend.auth.dto.request.RegisterRequest;
 import com.lynkster.backend.auth.dto.response.LoginResponse;
+import com.lynkster.backend.auth.dto.response.LoginResult;
+import com.lynkster.backend.auth.dto.response.RefreshTokenResponse;
 import com.lynkster.backend.auth.dto.response.UserDto;
+import com.lynkster.backend.auth.entity.RefreshToken;
 import com.lynkster.backend.auth.mapper.AuthMapper;
 import com.lynkster.backend.auth.service.AuthService;
 import com.lynkster.backend.auth.service.EmailVerificationService;
+import com.lynkster.backend.auth.service.PasswordResetService;
+import com.lynkster.backend.auth.service.RefreshTokenService;
 import com.lynkster.backend.common.exception.UserAlreadyExistsException;
 import com.lynkster.backend.security.AuthUserDetails;
 import com.lynkster.backend.security.JwtTokenService;
@@ -37,8 +42,12 @@ public class AuthServiceImpl implements AuthService {
     private final ApplicationEventPublisher eventPublisher;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenService jwtTokenService;
+    private final RefreshTokenService refreshTokenService;
+    private final PasswordResetService passwordResetService;
 
-
+    /**
+     * Registers a new user in the system
+     */
     @Override
     @Transactional
     public UserDto register(RegisterRequest request) {
@@ -69,13 +78,13 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
-     * Authenticates a user and generates a JWT access token
+     * Authenticates a user and generates access and refresh tokens.
      */
     @Override
-    @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest request) {
+    @Transactional
+    public LoginResult login(LoginRequest request) {
 
-        // Authenticate the user's email and password
+        // Authenticate user credentials
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.email(),
@@ -83,27 +92,75 @@ public class AuthServiceImpl implements AuthService {
                 )
         );
 
-        // Get the authenticated user's security details
         AuthUserDetails userDetails =
                 (AuthUserDetails) authentication.getPrincipal();
 
-        // Generate a JWT access token
+        // Generate access token
         String accessToken = jwtTokenService.generateToken(userDetails);
 
         // Retrieve the authenticated user
         User user = userRepository.findById(userDetails.getId())
                 .orElseThrow(() ->
-                        new IllegalStateException("Authenticated user not found")
-                );
+                        new IllegalStateException("Authenticated user not found"));
 
-        // Map the user to the response DTO
+        // Generate and persist refresh token metadata
+        String refreshToken = refreshTokenService.createRefreshToken(user);
+
         UserDto userDto = authMapper.mapUserToUserDto(user);
 
-        return new LoginResponse(
-                accessToken,
-                "Bearer",
-                userDto
-        );
+        LoginResponse loginResponse = new LoginResponse(accessToken, "Bearer", userDto);
+
+        return new LoginResult(loginResponse, refreshToken);
+    }
+
+    /**
+     * Validates a refresh token and generates a new access token.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public RefreshTokenResponse refreshToken(String refreshToken) {
+
+        // Validate the refresh token
+        RefreshToken validRefreshToken =
+                refreshTokenService.validateRefreshToken(refreshToken);
+
+        // Retrieve the associated user
+        User user = validRefreshToken.getUser();
+
+        // Build user details
+        AuthUserDetails userDetails = AuthUserDetails.buildUserDetails(user);
+
+        // Generate a new access token
+        String accessToken = jwtTokenService.generateToken(userDetails);
+
+        return new RefreshTokenResponse(accessToken, "Bearer");
+    }
+
+    /**
+     * Logs out a user by revoking the current refresh token
+     */
+    @Override
+    @Transactional
+    public void logout(String refreshToken) {
+
+        // Revoke the current refresh token
+        refreshTokenService.revokeRefreshToken(refreshToken);
+    }
+
+    /**
+     * Processes a password reset request for the provided email
+     */
+    @Override
+    public void forgotPassword(String email) {
+        passwordResetService.forgotPassword(email);
+    }
+
+    /**
+     * Resets the user's password using a valid password reset token
+     */
+    @Override
+    public void resetPassword(String token, String newPassword) {
+        passwordResetService.resetPassword(token, newPassword);
     }
 }
 

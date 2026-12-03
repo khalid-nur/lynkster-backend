@@ -127,6 +127,46 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(status).body(response);
     }
+
+    /**
+     * Handles errors during refresh token validation
+     */
+    @ExceptionHandler(RefreshTokenException.class)
+    public ResponseEntity<ErrorResponse> handleRefreshTokenException(
+            RefreshTokenException ex,
+            HttpServletRequest request
+    ) {
+
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+
+        ErrorResponse response = ErrorResponse.response(
+                ex.getMessage(),
+                status.value(),
+                request.getRequestURI(),
+                null
+        );
+
+        return ResponseEntity.status(status).body(response);
+    }
+
+    /**
+     * Handles password reset exceptions
+     */
+    @ExceptionHandler(PasswordResetException.class)
+    public ResponseEntity<ErrorResponse> handlePasswordResetException(
+            PasswordResetException ex,
+            HttpServletRequest request
+    ) {
+
+        ErrorResponse response = ErrorResponse.response(
+                ex.getMessage(),
+                HttpStatus.BAD_REQUEST.value(),
+                request.getRequestURI(),
+                null
+        );
+
+        return ResponseEntity.badRequest().body(response);
+    }
 }
 
 
