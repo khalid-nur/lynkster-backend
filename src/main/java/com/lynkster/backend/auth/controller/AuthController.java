@@ -1,13 +1,16 @@
 package com.lynkster.backend.auth.controller;
 
-import com.lynkster.backend.auth.dto.request.LoginRequest;
-import com.lynkster.backend.auth.dto.request.RegisterRequest;
-import com.lynkster.backend.auth.dto.request.ResendVerificationRequest;
+import com.lynkster.backend.auth.dto.request.*;
 import com.lynkster.backend.auth.dto.response.LoginResponse;
+import com.lynkster.backend.auth.dto.response.LoginResult;
+import com.lynkster.backend.auth.dto.response.RefreshTokenResponse;
 import com.lynkster.backend.auth.dto.response.UserDto;
 import com.lynkster.backend.auth.service.AuthService;
 import com.lynkster.backend.auth.service.EmailVerificationService;
+import com.lynkster.backend.auth.service.RefreshTokenCookieService;
 import com.lynkster.backend.common.response.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +24,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final EmailVerificationService emailVerificationService;
+    private final RefreshTokenCookieService refreshTokenCookieService;
 
     /**
      * Registers a new user and initiates email verification.
@@ -56,7 +60,7 @@ public class AuthController {
                 HttpStatus.OK.value()
         );
 
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+        return ResponseEntity.ok(response);
     }
 
 
@@ -75,24 +79,123 @@ public class AuthController {
                 HttpStatus.OK.value()
         );
 
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+        return ResponseEntity.ok(response);
     }
 
     /**
      * Authenticates a user and returns a JWT access token
      */
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginResponse>> login(
-            @Valid @RequestBody LoginRequest request
-    ) {
+    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request,
+            HttpServletResponse servletResponse) {
 
-        // Authenticate the user and generate the access token
-        LoginResponse loginResponse = authService.login(request);
+        // Authenticate the user and generate tokens
+        LoginResult loginResult = authService.login(request);
+
+        // Add refresh token as an HttpOnly cookie
+        refreshTokenCookieService.addRefreshTokenCookie(
+                servletResponse,
+                loginResult.refreshToken()
+        );
+
+        LoginResponse loginResponse = loginResult.loginResponse();
 
         ApiResponse<LoginResponse> response = ApiResponse.response(
                 true,
                 "Login successful",
                 loginResponse,
+                HttpStatus.OK.value()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Refreshes an access token using the refresh token cookie.
+     */
+    @PostMapping("/refresh-token")
+    public ResponseEntity<ApiResponse<RefreshTokenResponse>> refreshToken(
+            HttpServletRequest request) {
+
+        // Retrieve refresh token from cookies
+        String refreshToken = refreshTokenCookieService.getRefreshTokenFromCookies(request);
+
+        // Generate a new access token
+        RefreshTokenResponse refreshTokenResponse =
+                authService.refreshToken(refreshToken);
+
+        ApiResponse<RefreshTokenResponse> response = ApiResponse.response(
+                true,
+                "Access token refreshed successfully",
+                refreshTokenResponse,
+                HttpStatus.OK.value()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Logs out a user by revoking the refresh token and removing the cookie.
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(
+            HttpServletRequest request,
+            HttpServletResponse servletResponse
+    ) {
+
+        // Retrieve refresh token from cookies
+        String refreshToken = refreshTokenCookieService.getRefreshTokenFromCookies(request);
+
+        // Revoke the current refresh token
+        authService.logout(refreshToken);
+
+        // Remove the refresh token cookie
+        refreshTokenCookieService.removeRefreshTokenCookie(servletResponse);
+
+        ApiResponse<Void> response = ApiResponse.response(
+                true,
+                "Logout successful",
+                null,
+                HttpStatus.OK.value()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Processes a password reset request
+     */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+
+        // Process the password reset request
+        authService.forgotPassword(request.email());
+
+        ApiResponse<Void> response = ApiResponse.response(
+                true,
+                "If the email address is registered, a password reset email will be sent.",
+                null,
+                HttpStatus.OK.value()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Resets the user's password using a valid password reset token
+     */
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request
+    ) {
+
+        // Reset the user's password
+        authService.resetPassword(request.token(), request.newPassword());
+
+        ApiResponse<Void> response = ApiResponse.response(
+                true,
+                "Password reset successfully",
+                null,
                 HttpStatus.OK.value()
         );
 
