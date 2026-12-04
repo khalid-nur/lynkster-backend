@@ -1,4 +1,4 @@
-package com.lynkster.backend.auth.dto.response;
+package com.lynkster.backend.user.dto.response;
 
 import java.util.UUID;
 

@@ -4,7 +4,7 @@ import com.lynkster.backend.auth.dto.request.*;
 import com.lynkster.backend.auth.dto.response.LoginResponse;
 import com.lynkster.backend.auth.dto.response.LoginResult;
 import com.lynkster.backend.auth.dto.response.RefreshTokenResponse;
-import com.lynkster.backend.auth.dto.response.UserDto;
+import com.lynkster.backend.user.dto.response.UserDto;
 import com.lynkster.backend.auth.service.AuthService;
 import com.lynkster.backend.auth.service.EmailVerificationService;
 import com.lynkster.backend.auth.service.RefreshTokenCookieService;

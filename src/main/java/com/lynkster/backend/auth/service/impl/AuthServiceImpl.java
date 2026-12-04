@@ -6,7 +6,6 @@ import com.lynkster.backend.auth.dto.request.RegisterRequest;
 import com.lynkster.backend.auth.dto.response.LoginResponse;
 import com.lynkster.backend.auth.dto.response.LoginResult;
 import com.lynkster.backend.auth.dto.response.RefreshTokenResponse;
-import com.lynkster.backend.auth.dto.response.UserDto;
 import com.lynkster.backend.auth.entity.RefreshToken;
 import com.lynkster.backend.auth.mapper.AuthMapper;
 import com.lynkster.backend.auth.service.AuthService;
@@ -16,9 +15,11 @@ import com.lynkster.backend.auth.service.RefreshTokenService;
 import com.lynkster.backend.common.exception.UserAlreadyExistsException;
 import com.lynkster.backend.security.AuthUserDetails;
 import com.lynkster.backend.security.JwtTokenService;
+import com.lynkster.backend.user.dto.response.UserDto;
 import com.lynkster.backend.user.entity.Role;
 import com.lynkster.backend.user.entity.User;
 import com.lynkster.backend.user.entity.UserRole;
+import com.lynkster.backend.user.mapper.UserMapper;
 import com.lynkster.backend.user.repository.RoleRepository;
 import com.lynkster.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final AuthMapper authMapper;
+    private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final EmailVerificationService emailVerificationService;
     private final ApplicationEventPublisher eventPublisher;
@@ -74,7 +76,7 @@ public class AuthServiceImpl implements AuthService {
         // Publish an event to send the verification email after the transaction commits
         eventPublisher.publishEvent(new UserRegisteredEvent(savedUser.getEmail(), verificationToken));
 
-        return authMapper.mapUserToUserDto(savedUser);
+        return userMapper.mapUserToUserDto(savedUser);
     }
 
     /**
@@ -106,7 +108,7 @@ public class AuthServiceImpl implements AuthService {
         // Generate and persist refresh token metadata
         String refreshToken = refreshTokenService.createRefreshToken(user);
 
-        UserDto userDto = authMapper.mapUserToUserDto(user);
+        UserDto userDto = userMapper.mapUserToUserDto(user);
 
         LoginResponse loginResponse = new LoginResponse(accessToken, "Bearer", userDto);
 
