@@ -5,7 +5,7 @@ import com.lynkster.backend.auth.dto.request.LoginRequest;
 import com.lynkster.backend.auth.dto.request.RegisterRequest;
 import com.lynkster.backend.auth.dto.response.LoginResult;
 import com.lynkster.backend.auth.dto.response.RefreshTokenResponse;
-import com.lynkster.backend.auth.dto.response.UserDto;
+import com.lynkster.backend.user.dto.response.UserDto;
 
 public interface AuthService {
 
